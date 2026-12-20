@@ -107,9 +107,9 @@ const firebaseConfig = {
   $('syncNow').onclick=sync;
   $('googleLogin').onclick=async()=>{
     if(!auth||busy)return;busy=true;updateUI();
-    try{await authApi.signInWithPopup(auth,new authApi.GoogleAuthProvider()
-    catch(e){status('ログインエラー：'+(e.code || 'unknown'))}                                
-    finally{busy=false;updateUI()}
+    try{await authApi.signInWithPopup(auth,new authApi.GoogleAuthProvider())}
+catch(e){status('ログインエラー：'+(e.code || 'unknown'))}
+finally{busy=false;updateUI()}
   };
   $('googleLogout').onclick=async()=>{
     if(!auth||busy)return;
