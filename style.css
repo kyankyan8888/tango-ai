@@ -19,3 +19,19 @@
 .progress span,.bar{background:linear-gradient(180deg,#2af598,#009efd)}
 .mobile-nav .nav-btn.active{background:#dcfaf3;color:#00546c}
 @media(max-width:680px){.hero{min-height:184px;gap:4px}.hero>div:first-child{min-width:0}.hero h2{font-size:clamp(23px,6.2vw,29px)}.hero-art{width:66px;height:92px}.hero-art::before,.hero-art::after{width:41px;height:62px;left:3px;top:12px;border-radius:8px}.hero-art::after{left:17px;top:20px}}
+
+/* Initial welcome screen and example audio */
+[hidden]{display:none!important}
+.welcome{display:none;min-height:100dvh;align-items:center;justify-content:center;background:var(--bg);padding:24px;gap:0}
+.auth-locked .welcome{display:flex}.auth-locked .sidebar,.auth-locked main,.auth-locked .mobile-nav{display:none!important}
+.welcome-brand,.welcome-form{width:min(440px,100%);min-height:510px;padding:48px 40px;display:flex;flex-direction:column;justify-content:center}
+.welcome-brand{background:var(--brand-gradient);border-radius:28px 0 0 28px;color:#10384a;position:relative;overflow:hidden;gap:16px}
+.welcome-mark{width:72px;height:72px;display:grid;place-items:center;background:#fff;border-radius:22px;font-size:44px;font-weight:900;box-shadow:0 8px 24px #004b6b18}
+.welcome-brand>span{font-size:34px;font-weight:850;letter-spacing:-1.5px}
+.welcome-brand h1{font-size:clamp(23px,4vw,32px);font-weight:850}
+.welcome-cards{height:100px;position:relative;margin-top:20px}.welcome-cards i{position:absolute;top:4px;left:20px;width:69px;height:90px;border:2px solid #fff;border-radius:12px;background:#ffffff50;transform:rotate(-12deg)}.welcome-cards i+i{left:58px;transform:rotate(13deg);background:#ffffff90}
+.welcome-form{background:white;border:1px solid var(--line);border-radius:0 28px 28px 0;gap:12px}
+.welcome-form h2{font-size:24px;margin:0}.welcome-form p{margin:0 0 8px;color:var(--muted)}#welcomeActions{display:grid;gap:12px}
+.google-btn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:52px;border-radius:12px;border:1px solid #a9c5cd;background:white;font-weight:750}.google-g{font-family:Arial,sans-serif;font-weight:800;font-size:22px;color:#4285f4}.welcome-form .outline{min-height:52px}.welcome-form #welcomeStatus{min-height:24px;margin:4px 0 0}.auth-locked #toast{left:50%;bottom:30px}
+.example-line{display:flex;align-items:center;gap:6px;margin-top:8px}.example-line p{font-size:13px;flex:1}.example-audio{color:var(--green);flex:none;background:#e2f6f7}.example-study{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:8px}.example-study svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.example-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}.example-label label{margin:0}.audio-label{font-size:13px;padding:8px 10px}
+@media(max-width:680px){.welcome{flex-direction:column;padding:18px}.welcome-brand,.welcome-form{min-height:0;width:100%;max-width:420px;padding:26px 24px}.welcome-brand{border-radius:22px 22px 0 0;gap:10px}.welcome-form{border-radius:0 0 22px 22px;padding:28px 24px}.welcome-mark{width:54px;height:54px;font-size:34px;border-radius:16px}.welcome-brand>span{font-size:28px}.welcome-cards{display:none}.welcome-brand h1{font-size:25px}.example-audio{width:38px}}

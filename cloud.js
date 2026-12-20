@@ -1,7 +1,7 @@
 'use strict';
 // The Firebase WEB config identifies the project; it is not an OpenAI secret.
 const firebaseConfig = {
-  apiKey:"AIzaSyDSr2-njpSRhndsFHxxaKrlghw1eOi_HSY",
+  apiKey: "AIzaSyDSr2-njpSRhndsFHxxaKrlghw1eOi_HSY",
   authDomain: "tango-ai-8a1ba.firebaseapp.com",
   projectId: "tango-ai-8a1ba",
   storageBucket: "tango-ai-8a1ba.firebasestorage.app",
@@ -9,126 +9,111 @@ const firebaseConfig = {
   appId: "1:780699827799:web:9cf32b640e57f580e3ed12"
 };
 (() => {
-  let auth, db, api, authApi, account=null, state=null, busy=false, running=false, timer, generation=0;
-  const empty=()=>({words:[],logs:[],version:1});
+  let auth,db,api,authApi,account=null,ready=false,busy=false,running=false,initialized=false,epoch=0,timer;
+  let baseline=empty(),pending=new Map();
+  function empty(){return {words:[],logs:[],version:1}}
   const clone=x=>JSON.parse(JSON.stringify(x));
-  const accountKey=id=>'tango-ai-account-v3:'+id;
-  const status=msg=>{$('cloudStatus').textContent=msg;};
-  const guest=()=>{try{return normalize(JSON.parse(localStorage.getItem(KEY)||'{"words":[],"logs":[]}'))}catch{return empty()}};
-  const pendingCount=()=>state?Object.keys(state.pending).length:0;
-  const persist=()=>{
-    if(!account||!state)return false;
-    try{localStorage.setItem(accountKey(account.uid),JSON.stringify(state));storageError=false;return true}
-    catch{storageError=true;toast('端末保存に失敗。バックアップを保存してください。');status('端末保存エラー');return false}
-  };
-  const mapRows=rows=>new Map(rows.map(row=>[row.id,row]));
-  const diff=(before,after,pending)=>{
-    for(const type of ['words','logs']){
-      const a=mapRows(before[type]),b=mapRows(after[type]);
-      for(const [id,row] of b)if(JSON.stringify(a.get(id))!==JSON.stringify(row))pending[type+'/'+id]={type,id,row:clone(row),op:uid()};
-      for(const id of a.keys())if(!b.has(id))pending[type+'/'+id]={type,id,row:null,op:uid()};
-    }
-  };
-  const saveAccount=()=>{
-    if(!account||!state)return false;
-    diff(state.data,data,state.pending);
-    state.data=clone(data);
-    const ok=persist();
-    if(ok){status(pendingCount()?'端末保存済み・同期待ち':'端末保存済み');schedule()}
-    return ok;
-  };
-  const schedule=()=>{clearTimeout(timer);if(account&&navigator.onLine)timer=setTimeout(sync,500)};
-  const updateUI=()=>{
-    $('googleLogin').hidden=!!account;$('googleLogin').disabled=busy||!auth;
-    $('googleLogout').hidden=!account;$('googleLogout').disabled=busy;
-    $('syncNow').hidden=!account;$('migrateGuest').hidden=!account;
-    $('cloudName').textContent=account?(account.displayName||'Googleアカウント')+' の単語帳':'端末の単語帳';
-    document.querySelector('.sidefoot').textContent=account?'端末保存 ＋ クラウド同期':'端末に自動保存';
-  };
+  const status=msg=>{$('cloudStatus').textContent=msg;$('welcomeStatus').textContent=msg};
+  const code=e=>typeof e?.code==='string'?e.code.slice(0,120):'unknown';
+  function updateUI(){
+    document.body.classList.toggle('auth-locked',!ready);
+    $('welcomeActions').hidden=!!account;
+    $('welcomeTitle').textContent=account?'クラウド単語帳に接続中':'Tango AIへようこそ';
+    $('googleLogin').disabled=busy||!initialized;
+    $('googleRegister').disabled=busy||!initialized;
+    $('retryCloud').hidden=!account||ready;
+    $('retryCloud').disabled=running||!navigator.onLine;
+    $('cancelCloud').hidden=!account||ready;
+    $('cancelCloud').disabled=busy;
+    $('googleLogout').hidden=!account;
+    $('googleLogout').disabled=busy||running||pending.size>0;
+    $('syncNow').hidden=!account;
+    $('syncNow').disabled=running||!navigator.onLine;
+    $('cloudName').textContent=account?(account.displayName||'Googleアカウント')+' の単語帳':'クラウド単語帳';
+  }
+  function schedule(delay=150){clearTimeout(timer);if(account&&navigator.onLine)timer=setTimeout(sync,delay)}
   function switchAccount(user){
-    if((user?.uid||null)===(account?.uid||null)&&state){account=user;updateUI();return}
-    generation++;clearTimeout(timer);if($('editor').open)closeEditor();queue=[];index=0;flipped=false;
-    account=user;
-    if(!user){state=null;data=guest();status('端末保存モード');updateUI();render();return}
-    try{const saved=JSON.parse(localStorage.getItem(accountKey(user.uid))||'null');
-      state=saved?{data:normalize(saved.data),pending:saved.pending||{}}:{data:empty(),pending:{}};
-    }catch{state={data:empty(),pending:{}};toast('このアカウントの端末データを読み込めませんでした。')}
-    data=clone(state.data);status('クラウド同期を準備しています…');updateUI();render();schedule();
+    if((user?.uid||null)===(account?.uid||null)&&ready){account=user;updateUI();return}
+    epoch++;clearTimeout(timer);
+    if($('editor').open)closeEditor();
+    account=user;ready=false;baseline=empty();data=empty();pending=new Map();
+    queue=[];index=0;flipped=false;render();
+    status(user?'クラウドのデータを読み込んでいます…':'Googleアカウントでログインまたは新規登録できます。');
+    updateUI();if(user)schedule(0);
+  }
+  function saveAccount(){
+    if(!account||!ready)return false;
+    for(const type of ['words','logs']){
+      const a=new Map(baseline[type].map(x=>[x.id,x])),b=new Map(data[type].map(x=>[x.id,x]));
+      for(const [id,row] of b)if(JSON.stringify(row)!==JSON.stringify(a.get(id)))pending.set(type+'/'+id,{type,id,row:clone(row),op:uid()});
+      for(const id of a.keys())if(!b.has(id))pending.set(type+'/'+id,{type,id,row:null,op:uid()});
+    }
+    baseline=clone(data);status('クラウドへ保存中…');updateUI();schedule();return true;
   }
   async function sync(){
-    if(!account||!db||running)return;
-    if(!navigator.onLine){status('オフライン・端末に保存');return}
-    running=true;const epoch=generation;const userId=account.uid;
-    const current=()=>account?.uid===userId&&epoch===generation;
+    if(!account||running)return;
+    if(!navigator.onLine){status('通信がオフラインです。オンラインで再試行してください。');updateUI();return}
+    running=true;const startEpoch=epoch,userId=account.uid;
+    const current=()=>account?.uid===userId&&startEpoch===epoch;
     const parent=api.doc(db,'users',userId);
     try{
-      status('同期しています…');
-      const changes=Object.entries(state.pending);
-      // Upload only changed records; never overwrite the whole remote deck.
+      status(pending.size?'クラウドへ保存中…':'クラウド同期中…');updateUI();
+      const changes=[...pending];
       for(let i=0;i<changes.length;i+=100){
         if(!current())return;
-        const part=changes.slice(i,i+100),batch=api.writeBatch(db);
-        for(const [,change] of part){
-          if(!['words','logs'].includes(change.type)||!/^[A-Za-z0-9_-]{1,150}$/.test(change.id))throw Error('invalid pending item');
-          const ref=api.doc(parent,change.type,change.id);
-          if(change.row)batch.set(ref,change.row);else batch.delete(ref);
+        const batch=api.writeBatch(db);
+        for(const [,ch] of changes.slice(i,i+100)){
+          if(!['words','logs'].includes(ch.type)||!/^[A-Za-z0-9_-]{1,150}$/.test(ch.id))throw Error('invalid row');
+          const ref=api.doc(parent,ch.type,ch.id);
+          if(ch.row)batch.set(ref,ch.row);else batch.delete(ref);
         }
-        await batch.commit();
-        if(!current())return;
-        // Keep pending until a fresh server read succeeds, so local changes cannot disappear.
+        await batch.commit();if(!current())return;
       }
-      if(!current())return;
       const [words,logs]=await Promise.all(['words','logs'].map(type=>api.getDocsFromServer(api.collection(parent,type))));
       if(!current())return;
       const fresh=normalize({words:words.docs.map(d=>({...d.data(),id:d.id})),logs:logs.docs.map(d=>({...d.data(),id:d.id}))});
       const sent=new Map(changes);
-      // Overlay edits made during sync, and acknowledge only the precise uploaded revision.
-      for(const [key,ch] of Object.entries(state.pending)){
-        if(sent.get(key)?.op===ch.op){delete state.pending[key];continue}
-        fresh[ch.type]=fresh[ch.type].filter(x=>x.id!==ch.id);
-        if(ch.row)fresh[ch.type].push(clone(ch.row));
+      for(const [key,ch] of pending){
+        if(sent.get(key)?.op===ch.op){pending.delete(key);continue}
+        fresh[ch.type]=fresh[ch.type].filter(x=>x.id!==ch.id);if(ch.row)fresh[ch.type].push(clone(ch.row));
       }
       fresh.words.sort((a,b)=>b.created-a.created);fresh.logs.sort((a,b)=>a.date.localeCompare(b.date));
-      const changed=JSON.stringify(data)!==JSON.stringify(fresh);
-      data=fresh;state.data=clone(fresh);
-      if(persist()){status(pendingCount()?'追加変更を同期待ち':'同期済み '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}));}
-      if(changed)render();
-    }catch(e){if(current())status('同期できません。端末データを保持しています。オンラインで再試行してください。')}
-    finally{running=false;if(account&&(generation!==epoch||pendingCount())){clearTimeout(timer);timer=setTimeout(sync,generation!==epoch?500:15000)}}
+      const changed=JSON.stringify(data)!==JSON.stringify(fresh);data=fresh;baseline=clone(fresh);const first=!ready;ready=true;
+      status(pending.size?'追加変更を保存中…':'同期済み '+new Date().toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'}));
+      if(first||changed)render();updateUI();
+    }catch(e){if(current())status(pending.size?'未保存の変更があります。通信を確認し、同期を押してください。画面を閉じないでください。':'クラウド接続エラー：'+code(e))}
+    finally{running=false;updateUI();if(account&&(epoch!==startEpoch||pending.size))schedule(epoch!==startEpoch?0:10000)}
   }
-  window.tangoCloud={active:()=>!!account,save:saveAccount,token:async()=>{if(!account)throw Error('login');return account.getIdToken()}};
-  $('migrateGuest').onclick=()=>{
-    if(!account||!state||!confirm('この端末のログイン前の単語と学習履歴を、このGoogleアカウントへ追加しますか？ 元の端末データは削除しません。'))return;
-    const source=guest(),ids=new Set(data.words.map(w=>w.id)),existing=new Set(data.words.map(w=>w.en.toLowerCase()));
-    for(const w of source.words)if(!ids.has(w.id)&&!existing.has(w.en.toLowerCase())){data.words.push(w);ids.add(w.id);existing.add(w.en.toLowerCase())}
-    const logs=new Set(data.logs.map(l=>l.id));for(const l of source.logs)if(!logs.has(l.id)){data.logs.push(l);logs.add(l.id)}
-    if(saveAccount())toast('端末データを取り込みました');render();
-  };
-  $('syncNow').onclick=sync;
-  $('googleLogin').onclick=async()=>{
-    if(!auth||busy)return;busy=true;updateUI();
-    try{await authApi.signInWithPopup(auth,new authApi.GoogleAuthProvider())}
-catch(e){status('ログインエラー：'+(e.code || 'unknown'))}
-finally{busy=false;updateUI()}
-  };
-  $('googleLogout').onclick=async()=>{
-    if(!auth||busy)return;
-    if(pendingCount()&&!confirm('同期していない変更はこの端末のアカウント専用データに残ります。ログアウトしますか？'))return;
-    busy=true;updateUI();try{await authApi.signOut(auth)}catch{status('ログアウトできませんでした')}finally{busy=false;updateUI()}
-  };
-  window.addEventListener('online',schedule);
-  window.addEventListener('offline',()=>{if(account)status('オフライン・端末に保存')});
-  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&account)schedule()});
-  setInterval(()=>{if(account&&document.visibilityState==='visible')sync()},300000);
-  const init=async()=>{
+  async function login(register){
+    if(!initialized||busy)return;busy=true;updateUI();
+    try{
+      status(register?'Googleで新規登録しています…':'Googleに接続しています…');
+      const provider=new authApi.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+      await authApi.signInWithPopup(auth,provider);
+    }catch(e){status('ログインエラー：'+code(e))}
+    finally{busy=false;updateUI()}
+  }
+  async function logout(){
+    if(!auth||busy||pending.size||running)return;busy=true;updateUI();
+    try{await authApi.signOut(auth)}catch(e){status('ログアウトできません：'+code(e))}
+    finally{busy=false;updateUI()}
+  }
+  window.tangoCloud={active:()=>!!account&&ready,canEdit:()=>!!account&&ready&&navigator.onLine,save:saveAccount,token:async()=>{if(!account||!ready)throw Error('login');return account.getIdToken()}};
+  $('googleLogin').onclick=()=>login(false);$('googleRegister').onclick=()=>login(true);
+  $('googleLogout').onclick=logout;$('cancelCloud').onclick=logout;$('syncNow').onclick=sync;$('retryCloud').onclick=sync;
+  window.addEventListener('beforeunload',e=>{if(pending.size){e.preventDefault();e.returnValue=''}});
+  window.addEventListener('online',()=>{updateUI();schedule(0)});
+  window.addEventListener('offline',()=>{if(account)status(pending.size?'未保存の変更があります。通信回復まで画面を閉じないでください。':'オフラインです。変更には通信が必要です。');updateUI()});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&account)schedule(0)});
+  setInterval(()=>{if(account&&document.visibilityState==='visible')sync()},60000);
+  async function init(){
     try{
       const base='https://www.gstatic.com/firebasejs/13.5.1/';
       const [app,authModule,firestore]=await Promise.all([import(base+'firebase-app.js'),import(base+'firebase-auth.js'),import(base+'firebase-firestore.js')]);
       authApi=authModule;api=firestore;const instance=app.initializeApp(firebaseConfig);
       auth=authApi.getAuth(instance);db=api.getFirestore(instance);
-      authApi.onAuthStateChanged(auth,switchAccount,()=>status('認証を確認できません。端末モードで利用できます。'));
-      updateUI();
-    }catch{status('クラウドに接続できません。端末モードで利用できます（再読み込みで再試行）。')}
-  };
+      authApi.onAuthStateChanged(auth,user=>{initialized=true;switchAccount(user)},e=>status('認証エラー：'+code(e)));
+    }catch(e){status('クラウドに接続できません。再読み込みしてください。 '+code(e))}
+  }
   init();
 })();
