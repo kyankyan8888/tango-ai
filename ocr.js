@@ -19,7 +19,7 @@
    const n=selected().length;
    $('ocrCount').textContent=n+' / '+limit+' 語選択（候補 '+rows.length+'語）';
    for(const id of ['ocrCamera','ocrFile','ocrText','ocrExtract','ocrClear','ocrTag'])$(id).disabled=busy;
-   for(const id of ['ocrAi','ocrSave'])$(id).disabled=busy||!n;
+   for(const id of ['ocrAi','ocrFree','ocrSave'])$(id).disabled=busy||!n;
    for(const input of $('ocrList').querySelectorAll('input'))input.disabled=busy;
  }
  function draw(){
@@ -93,10 +93,10 @@
    rows=words.map(en=>({en,checked:false,ja:'',pos:'',ipa:''}));
    draw();setStatus(words.length?'候補 '+words.length+'語。覚えたい単語を選んでください。':'新しい英単語が見つかりませんでした。英文を修正して再試行してください。');
  }
- async function translateBatch(){
+ async function translateBatch(useAI){
    if(busy||!canEdit())return;
    const targets=selected();if(!targets.length||targets.length>limit)return;
-   if(!confirm(targets.length+'語をAIで翻訳します。API利用料金が発生します。実行しますか？'))return;
+   if(useAI&&!confirm(targets.length+'語をAIで翻訳します。1日10語の利用枠を消費します。実行しますか？'))return;
    const run=++generation;const current=()=>run===generation&&dialog.open&&window.tangoCloud?.active();
    busy=true;draw();let done=0,failed=0;
    try{
@@ -106,11 +106,12 @@
        const c=new AbortController();aborter=c;const timeout=setTimeout(()=>c.abort(),35000);
        try{
          let entry;
+           if(!useAI){entry=await freeEntry(row.en,c.signal)}else{
            const token=await window.tangoCloud.token();if(!current())return;
            const r=await fetch(AI_URL,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({word:row.en}),signal:c.signal});
            if(r.status===401||r.status===403){row.error='このアカウントではAI翻訳を利用できません。';failed++;break}
            if(r.status===429){row.error='利用上限です。時間をおいて再試行してください。';failed++;break}
-           if(!r.ok)throw Error('AI');entry=await r.json();
+           if(!r.ok)throw Error('AI');entry=await r.json();}
 
          if(!current())return;
          if(typeof entry.ja!=='string'||!entry.ja.trim())throw Error('empty');
@@ -138,6 +139,6 @@
  $('ocrClose').onclick=reset;dialog.addEventListener('cancel',e=>{e.preventDefault();reset()});
  $('ocrCamera').onchange=e=>recognize(e.target.files[0]);$('ocrFile').onchange=e=>recognize(e.target.files[0]);
  $('ocrExtract').onclick=()=>{if(!busy)extract()};$('ocrClear').onclick=()=>{rows.forEach(r=>r.checked=false);draw()};
- $('ocrAi').onclick=translateBatch;$('ocrSave').onclick=saveSelected;
+ $('ocrAi').onclick=()=>translateBatch(true);$('ocrFree').onclick=()=>translateBatch(false);$('ocrSave').onclick=saveSelected;
  window.tangoOCR={reset};
 })();

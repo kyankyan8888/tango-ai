@@ -110,9 +110,41 @@ function checkTyping(answer){
 }
 function grade(correct){window.tangoAudio?.stop();if(!flipped)return;const w=data.words.find(w=>w.id===queue[index]);if(!w)return;w.status=correct?'done':'weak';data.logs.push({id:uid(),date:day(),correct});sessionCorrect+=Number(correct);sessionAnswered++;index++;flipped=false;save();render();}
 function renderStats(){const last7=Array.from({length:7},(_,i)=>{const d=new Date();d.setDate(d.getDate()-6+i);return {label:(d.getMonth()+1)+'/'+d.getDate(),count:data.logs.filter(l=>l.date===day(d)).length}});const max=Math.max(1,...last7.map(x=>x.count));const correct=data.logs.filter(l=>l.correct).length;$('view').innerHTML=statsHtml()+'<section class="panel"><h2>過去7日間の学習</h2><div class="chart" role="img" aria-label="'+last7.map(x=>x.label+' '+x.count+'問').join('、')+'">'+last7.map(x=>'<div class="chart-col"><strong>'+x.count+'</strong><div class="bar" style="height:'+Math.round(x.count/max*110)+'px"></div><span>'+x.label+'</span></div>').join('')+'</div><p>今日：'+statValues().today+'問　累計：'+data.logs.length+'問　正答率：'+(data.logs.length?Math.round(correct/data.logs.length*100):0)+'%</p></section><section class="panel"><h2>データ管理</h2><p>単語と学習記録はGoogleアカウントごとにクラウドへ保存します。変更後は同期済みの表示を確認してください。必要な場合だけバックアップを書き出せます。</p><div class="data-buttons"><button class="primary" data-action="export">バックアップを書き出す</button><button class="outline" data-action="import">読み込む</button><input type="file" id="importFile" accept=".json,application/json" hidden></div></section>';}
-function openEditor(w){clearTimeout(autoTimer);translateSeq++;controller?.abort();editId=w?.id||null;$('formTitle').textContent=w?'単語を編集':'単語を追加';$('english').value=w?.en||'';$('japanese').value=w?.ja||'';$('pos').value=w?.pos||'';$('ipa').value=w?.ipa||'';$('aiTranslateBtn').disabled=false;$('tag').value=w?.tag||'TOEIC';$('translateStatus').textContent='AI翻訳または日本語訳の手入力ができます。';$('editor').showModal();$('english').focus();}
+let autoFilled=null;
+function openEditor(w){autoFilled=null;$('translateBtn').disabled=false;clearTimeout(autoTimer);translateSeq++;controller?.abort();editId=w?.id||null;$('formTitle').textContent=w?'単語を編集':'単語を追加';$('english').value=w?.en||'';$('japanese').value=w?.ja||'';$('pos').value=w?.pos||'';$('ipa').value=w?.ipa||'';$('aiTranslateBtn').disabled=false;$('tag').value=w?.tag||'TOEIC';$('translateStatus').textContent='無料自動翻訳（MyMemory）・AI翻訳・手入力ができます。';$('editor').showModal();$('english').focus();}
 function closeEditor(){clearTimeout(autoTimer);translateSeq++;controller?.abort();$('editor').close();}
-$('english').addEventListener('input',()=>{translateSeq++;controller?.abort();$('aiTranslateBtn').disabled=false;$('translateStatus').textContent='AI翻訳または日本語訳の手入力ができます。';});
+async function freeEntry(en,signal){
+ const local=Object.prototype.hasOwnProperty.call(lexicon,en.toLowerCase())?lexicon[en.toLowerCase()]:null;
+ if(local)return {ja:local[0]};
+ const u=new URL('https://api.mymemory.translated.net/get');u.searchParams.set('q',en);u.searchParams.set('langpair','en|ja');
+ const r=await fetch(u,{signal,credentials:'omit',referrerPolicy:'no-referrer'});
+ if(!r.ok)throw Error('free translation');
+ const j=await r.json(),ja=j.responseData?.translatedText;
+ if(Number(j.responseStatus)!==200||typeof ja!=='string'||!ja.trim()||!/[ぁ-んァ-ヶ一-龯]/.test(ja))throw Error('free translation');
+ return {ja:ja.slice(0,300)};
+}
+async function freeTranslate(force=false){
+ const en=$('english').value.trim();if(!en||!window.tangoCloud?.active())return;
+ const old=$('japanese').value;
+ if(!force&&old&&old!==autoFilled)return;
+ clearTimeout(autoTimer);const seq=++translateSeq;controller?.abort();const c=new AbortController();controller=c;
+ const valid=()=>seq===translateSeq&&$('editor').open&&$('english').value.trim()===en;
+ $('translateBtn').disabled=true;$('translateStatus').textContent='無料翻訳中…';
+ const timer=setTimeout(()=>c.abort(),9000);
+ try{
+   const entry=await freeEntry(en,c.signal);
+   if(valid()&&$('japanese').value===old){$('japanese').value=entry.ja;autoFilled=entry.ja;$('translateStatus').textContent='無料翻訳の候補です。意味を確認してください。'}
+ }catch{if(valid())$('translateStatus').textContent='無料翻訳できません。AI翻訳または手入力を利用してください。'}
+ finally{clearTimeout(timer);if(valid())$('translateBtn').disabled=false}
+}
+$('english').addEventListener('input',()=>{
+ clearTimeout(autoTimer);translateSeq++;controller?.abort();
+ $('aiTranslateBtn').disabled=false;$('translateBtn').disabled=false;
+ if(autoFilled!==null&&$('japanese').value===autoFilled){$('japanese').value='';autoFilled=null}
+ $('translateStatus').textContent='無料自動翻訳（MyMemory）・AI翻訳・手入力ができます。';
+ if($('english').value.trim()&&!$('japanese').value.trim())autoTimer=setTimeout(()=>freeTranslate(),850);
+});
+$('translateBtn').onclick=()=>freeTranslate(true);
 const AI_URL='https://tango-ai.kyankyanp8.workers.dev/translate';
 async function aiTranslate(){
  const en=$('english').value.trim();
@@ -122,7 +154,7 @@ async function aiTranslate(){
  const valid=()=>seq===translateSeq&&$('editor').open&&$('english').value.trim()===en;
  const names={japanese:'ja',pos:'pos',ipa:'ipa'};
  const old=Object.fromEntries(Object.keys(names).map(id=>[id,$(id).value]));
- $('aiTranslateBtn').disabled=true;$('translateStatus').textContent='AIが意味・品詞・発音記号を生成中…';
+ $('aiTranslateBtn').disabled=true;$('translateBtn').disabled=true;$('translateStatus').textContent='AIが意味・品詞・発音記号を生成中…';
  const timer=setTimeout(()=>current.abort(),30000);
  try{
  const aiToken=await window.tangoCloud.token();
@@ -130,11 +162,13 @@ async function aiTranslate(){
  const entry=await r.json();
  if(!valid())return;
  if(r.status===401||r.status===403){$('translateStatus').textContent='このアカウントではAI翻訳を利用できません。日本語訳は手入力できます。';return}
+ if(r.status===429){$('translateStatus').textContent='AI翻訳の利用上限です。無料翻訳・手入力は使えます。';return}
  if(!r.ok||!entry.ja)throw Error('AI error '+r.status);
  for(const [id,key] of Object.entries(names))if(typeof entry[key]==='string'&&$(id).value===old[id])$(id).value=entry[key].slice(0,Number($(id).maxLength)>0?$(id).maxLength:500);
+ autoFilled=$('japanese').value;
  $('translateStatus').textContent='AI翻訳を取得しました。内容を確認して保存してください。';
  }catch(e){if(valid())$('translateStatus').textContent='AI翻訳できませんでした。通信・利用上限を確認するか、手入力を利用してください。'}
- finally{clearTimeout(timer);if(valid()){$('aiTranslateBtn').disabled=false}}
+ finally{clearTimeout(timer);if(valid()){$('aiTranslateBtn').disabled=false;$('translateBtn').disabled=false}}
 }
 $('aiTranslateBtn').onclick=aiTranslate;
 $('editor').addEventListener('close',()=>{translateSeq++;clearTimeout(autoTimer);controller?.abort()});
