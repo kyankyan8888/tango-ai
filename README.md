@@ -1,6 +1,4 @@
-# Tango AI — Googleログイン・クラウド単語帳
+# Tango AI — Ver.1.0 公開準備版
 AIで効率よく覚える。
 
-単語帳・暗記カード・学習記録・英単語と例文の音声読み上げ。
-Googleログイン必須。単語と学習記録はFirestoreに保存します。
-AI翻訳は開発者テスト用アカウントに限定しています。
+Googleログイン、Firestore単語帳、画像OCR、暗記カード、書き取り、リスニング。AI翻訳は開発者限定。OCRはTesseract.js v6.0.1（Apache-2.0）。

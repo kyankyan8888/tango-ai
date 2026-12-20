@@ -34,10 +34,10 @@ const firebaseConfig = {
   function schedule(delay=150){clearTimeout(timer);if(account&&navigator.onLine)timer=setTimeout(sync,delay)}
   function switchAccount(user){
     if((user?.uid||null)===(account?.uid||null)&&ready){account=user;updateUI();return}
-    epoch++;clearTimeout(timer);
+    epoch++;clearTimeout(timer);window.tangoOCR?.reset();
     if($('editor').open)closeEditor();
     account=user;ready=false;baseline=empty();data=empty();pending=new Map();
-    queue=[];index=0;flipped=false;render();
+    queue=[];index=0;flipped=false;testResult=null;render();
     status(user?'クラウドのデータを読み込んでいます…':'Googleアカウントでログインまたは新規登録できます。');
     updateUI();if(user)schedule(0);
   }

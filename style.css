@@ -35,3 +35,41 @@
 .google-btn{display:flex;align-items:center;justify-content:center;gap:12px;min-height:52px;border-radius:12px;border:1px solid #a9c5cd;background:white;font-weight:750}.google-g{font-family:Arial,sans-serif;font-weight:800;font-size:22px;color:#4285f4}.welcome-form .outline{min-height:52px}.welcome-form #welcomeStatus{min-height:24px;margin:4px 0 0}.auth-locked #toast{left:50%;bottom:30px}
 .example-line{display:flex;align-items:center;gap:6px;margin-top:8px}.example-line p{font-size:13px;flex:1}.example-audio{color:var(--green);flex:none;background:#e2f6f7}.example-study{margin-top:14px;display:flex;align-items:center;justify-content:center;gap:8px}.example-study svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}.example-label{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:12px}.example-label label{margin:0}.audio-label{font-size:13px;padding:8px 10px}
 @media(max-width:680px){.welcome{flex-direction:column;padding:18px}.welcome-brand,.welcome-form{min-height:0;width:100%;max-width:420px;padding:26px 24px}.welcome-brand{border-radius:22px 22px 0 0;gap:10px}.welcome-form{border-radius:0 0 22px 22px;padding:28px 24px}.welcome-mark{width:54px;height:54px;font-size:34px;border-radius:16px}.welcome-brand>span{font-size:28px}.welcome-cards{display:none}.welcome-brand h1{font-size:25px}.example-audio{width:38px}}
+
+/* Google authentication: official color asset */
+.google-btn{border:1px solid #747775;color:#1f1f1f;font-family:"Google Sans",Arial,sans-serif;font-weight:500;font-size:15px;padding:12px;gap:10px;background:#fff}
+.google-g{width:20px;height:20px;object-fit:contain;flex:none}
+.google-btn:hover:not(:disabled){background:#f8faff}
+.header-actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
+.header-actions button{white-space:nowrap}
+.photo-add{color:#00667e}
+#ocrDialog{width:min(660px,calc(100% - 28px));max-height:90dvh;overflow:auto}
+.ocr-body{display:grid;gap:12px}
+.ocr-body p,.ocr-body label{margin:0}
+.ocr-body textarea{width:100%;padding:12px;border:1px solid #a9c5cd;border-radius:10px;font:inherit;resize:vertical;background:white;color:inherit}
+.ocr-source,.ocr-translate{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ocr-file{position:relative;display:grid;place-items:center;min-height:46px;cursor:pointer}
+.ocr-file input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;padding:0}
+.ocr-file:focus-within{outline:2px solid #007793;outline-offset:2px}
+#ocrPreview{display:block;width:100%;max-height:200px;object-fit:contain;border-radius:12px;background:#f3f9fc}
+#ocrProgress{width:100%;accent-color:#0086a1}
+#ocrCandidates{display:grid;gap:12px}
+.ocr-list-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#ocrList{display:grid;gap:6px;max-height:360px;overflow:auto;padding:2px}
+.ocr-row{display:grid;grid-template-columns:120px 1fr;align-items:center;gap:8px;border:1px solid var(--line);padding:9px;border-radius:10px;background:#fff}
+.ocr-word{display:flex;align-items:center;gap:6px;overflow-wrap:anywhere;font-weight:650}
+.ocr-word input[type=checkbox]{width:20px;height:20px;min-height:0;flex:none;accent-color:#00788b}
+.ocr-row input[type=text]{min-width:0;padding:8px;font-size:14px}
+.ocr-row small{grid-column:2;color:var(--muted);font-size:12px}
+.ocr-translate button{font-size:14px}
+@media(max-width:680px){.header-actions{gap:6px}.header-actions button{font-size:12px;padding:9px}.ocr-row{grid-template-columns:105px 1fr}#ocrDialog{padding:16px}.ocr-body{gap:10px}}
+.study-kind{margin-bottom:12px}
+.typing-card{display:grid;gap:18px;max-width:720px;margin:18px auto;text-align:center;padding:30px}
+.typing-card h2{font-size:clamp(22px,4vw,36px);overflow-wrap:anywhere}
+.typing-card form{display:grid;gap:12px;text-align:left}
+.listen-play{display:flex;align-items:center;justify-content:center;gap:8px;margin:auto;font-size:18px;padding:18px 28px}
+.listen-play svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8}
+.test-feedback{border-radius:12px;padding:18px;overflow-wrap:anywhere;text-align:left}
+.test-feedback.is-correct{background:#e0f9ee;color:#12553a}
+.test-feedback.is-wrong{background:#fff0ef;color:#8c302d}
+@media(max-width:680px){.typing-card{padding:20px}.study-kind button{font-size:13px}}
