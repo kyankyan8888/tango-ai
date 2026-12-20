@@ -19,7 +19,7 @@
    const n=selected().length;
    $('ocrCount').textContent=n+' / '+limit+' 語選択（候補 '+rows.length+'語）';
    for(const id of ['ocrCamera','ocrFile','ocrText','ocrExtract','ocrClear','ocrTag'])$(id).disabled=busy;
-   for(const id of ['ocrFree','ocrAi','ocrSave'])$(id).disabled=busy||!n;
+   for(const id of ['ocrAi','ocrSave'])$(id).disabled=busy||!n;
    for(const input of $('ocrList').querySelectorAll('input'))input.disabled=busy;
  }
  function draw(){
@@ -90,32 +90,28 @@
  }
  function extract(){
    const words=extractWords($('ocrText').value,data.words.map(w=>w.en));
-   rows=words.map(en=>({en,checked:false,ja:'',pos:'',ipa:'',example:'',exampleJa:''}));
+   rows=words.map(en=>({en,checked:false,ja:'',pos:'',ipa:''}));
    draw();setStatus(words.length?'候補 '+words.length+'語。覚えたい単語を選んでください。':'新しい英単語が見つかりませんでした。英文を修正して再試行してください。');
  }
- async function translateBatch(ai){
+ async function translateBatch(){
    if(busy||!canEdit())return;
    const targets=selected();if(!targets.length||targets.length>limit)return;
-   if(ai&&!confirm(targets.length+'語をAIで翻訳します。API利用料金が発生します。実行しますか？'))return;
+   if(!confirm(targets.length+'語をAIで翻訳します。API利用料金が発生します。実行しますか？'))return;
    const run=++generation;const current=()=>run===generation&&dialog.open&&window.tangoCloud?.active();
    busy=true;draw();let done=0,failed=0;
    try{
      for(const row of targets){
        if(!current())return;
        setStatus('翻訳中 '+(done+failed+1)+' / '+targets.length+'：'+row.en);
-       const c=new AbortController();aborter=c;const timeout=setTimeout(()=>c.abort(),ai?35000:12000);
+       const c=new AbortController();aborter=c;const timeout=setTimeout(()=>c.abort(),35000);
        try{
          let entry;
-         if(ai){
            const token=await window.tangoCloud.token();if(!current())return;
            const r=await fetch(AI_URL,{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({word:row.en}),signal:c.signal});
-           if(r.status===401||r.status===403){row.error='AI翻訳は開発者テストアカウント限定です。';failed++;break}
+           if(r.status===401||r.status===403){row.error='このアカウントではAI翻訳を利用できません。';failed++;break}
            if(r.status===429){row.error='利用上限です。時間をおいて再試行してください。';failed++;break}
            if(!r.ok)throw Error('AI');entry=await r.json();
-         }else{
-           const l=Object.hasOwn(lexicon,row.en)?lexicon[row.en]:null;
-           entry=l?{ja:l[0]}:{ja:await remoteTranslate(row.en,c.signal)};
-         }
+
          if(!current())return;
          if(typeof entry.ja!=='string'||!entry.ja.trim())throw Error('empty');
          for(const [key,length] of Object.entries({ja:300,pos:80,ipa:100})){if(typeof entry[key]==='string')row[key]=entry[key].slice(0,length)}
@@ -134,7 +130,7 @@
    if(newRows.some(r=>!r.ja.trim())){setStatus('日本語訳が空の単語があります。翻訳するか入力してください。');return}
    if(!newRows.length){setStatus('選んだ単語はすでに登録されています。');return}
    const oldWords=data.words;
-   data.words=[...newRows.map(r=>({id:uid(),en:r.en,ja:r.ja.trim(),pos:r.pos||'',ipa:r.ipa||'',example:r.example||'',exampleJa:r.exampleJa||'',tag:$('ocrTag').value,status:'new',created:Date.now()})),...oldWords];
+   data.words=[...newRows.map(r=>({id:uid(),en:r.en,ja:r.ja.trim(),pos:r.pos||'',ipa:r.ipa||'',tag:$('ocrTag').value,status:'new',created:Date.now()})),...oldWords];
    if(!save()){data.words=oldWords;setStatus('保存できません。再接続してください。');return}
    const n=newRows.length;reset();render();toast(n+'語をクラウドへ保存しています。');
  }
@@ -142,6 +138,6 @@
  $('ocrClose').onclick=reset;dialog.addEventListener('cancel',e=>{e.preventDefault();reset()});
  $('ocrCamera').onchange=e=>recognize(e.target.files[0]);$('ocrFile').onchange=e=>recognize(e.target.files[0]);
  $('ocrExtract').onclick=()=>{if(!busy)extract()};$('ocrClear').onclick=()=>{rows.forEach(r=>r.checked=false);draw()};
- $('ocrFree').onclick=()=>translateBatch(false);$('ocrAi').onclick=()=>translateBatch(true);$('ocrSave').onclick=saveSelected;
+ $('ocrAi').onclick=translateBatch;$('ocrSave').onclick=saveSelected;
  window.tangoOCR={reset};
 })();
