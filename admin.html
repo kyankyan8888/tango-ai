@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>Tango AI | 管理画面</title><link rel="icon" href="./icon.png"><link rel="stylesheet" href="./admin.css"><script type="module" src="./admin.js"></script></head>
+<body>
+<header><a class="brand" href="./"><span class="logo">T</span><span>Tango AI <small>管理画面</small></span></a><div class="actions"><button id="refresh" hidden>更新</button><button id="logout" hidden>ログアウト</button></div></header>
+<main>
+<section class="login card" id="gate"><h1>管理者ログイン</h1><p>管理者に指定されたGoogleアカウントでログインしてください。</p><button class="google" id="login" disabled><img src="./google-g.png" alt="">Googleでログイン</button></section>
+<p id="status" role="status" aria-live="polite">認証を確認しています…</p>
+<section id="dashboard" hidden>
+<div class="heading"><div><h1>ダッシュボード</h1><p id="period"></p></div><span class="tag">管理者専用</span></div>
+<div class="metrics">
+<article class="card metric"><p>累計登録者</p><strong id="registered">—</strong><small id="registeredNote">登録者連携が必要</small></article>
+<article class="card metric"><p>本日のAPI利用者</p><strong id="active">—</strong><small>有料機能の利用枠を消費した人数</small></article>
+<article class="card metric"><p>今月の予約額</p><strong id="reserved">—</strong><small>実際のAPI請求額とは別</small></article>
+<article class="card metric"><p>本日の新規登録</p><strong id="newUsers">—</strong><small>日本時間</small></article>
+</div>
+<div class="grid">
+<article class="card"><h2>月間予算</h2><div class="line"><strong id="usedBudget">—</strong><span id="budget"></span></div><progress id="budgetBar" max="1" value="0"></progress><p class="muted" id="remaining"></p><p class="muted">月末はUTC基準。失敗したリクエストも予約額に含みます。</p></article>
+<article class="card"><h2>実際のAPI支出</h2><a class="primary" href="https://platform.openai.com/usage" target="_blank" rel="noopener noreferrer">OpenAI利用料金を確認 ↗</a><label for="actual">確認した今月の支出（USD・任意）</label><div class="line"><input id="actual" type="number" min="0" step="0.0001" placeholder="0.00"><strong id="actualJPY">—</strong></div><p class="muted">手入力・この画面のみ。円換算は1ドル150円の参考値。自動取得ではありません。</p></article>
+<article class="card"><h2>本日の利用枠</h2><div class="line"><span>AI翻訳</span><strong id="translateToday">—</strong></div><progress id="translateBar" max="100" value="0"></progress><div class="line"><span>新規音声</span><strong id="speechToday">—</strong></div><progress id="speechBar" max="100" value="0"></progress><p class="muted" id="individual"></p></article>
+<article class="card"><h2>今月の利用回数</h2><div class="line"><span>AI翻訳</span><strong id="translateMonth">—</strong></div><div class="line"><span>新規音声</span><strong id="speechMonth">—</strong></div><div class="line"><span>API利用者</span><strong id="monthlyActive">—</strong></div></article>
+</div>
+<article class="card chart-card"><h2>利用回数の推移</h2><div class="line"><p class="muted">過去30日・日本時間</p><div class="legend"><span>AI翻訳</span><span>新規音声</span></div></div><div id="chart" class="chart" role="img" aria-label="日別API利用回数の棒グラフ"></div><details><summary>日別データ</summary><div class="scroll"><table><thead><tr><th>日付</th><th>翻訳</th><th>音声</th><th>予約額</th></tr></thead><tbody id="dailyRows"></tbody></table></div></details></article>
+<article class="card"><div class="line wrap"><h2>登録ユーザー</h2><a href="https://console.firebase.google.com/project/tango-ai-8a1ba/authentication/users" target="_blank" rel="noopener noreferrer">Firebase登録者一覧 ↗</a></div><p class="muted" id="userNote"></p><input id="search" type="search" placeholder="メールアドレス・UIDで検索" aria-label="登録者検索"><div class="scroll"><table><thead><tr><th>メールアドレス / UID</th><th>登録日時</th><th>最終ログイン</th><th>今月 翻訳</th><th>今月 音声</th><th>今月 予約額</th></tr></thead><tbody id="userRows"></tbody></table></div><div class="line"><button id="prev">前へ</button><span id="page"></span><button id="next">次へ</button></div></article>
+<p class="muted">利用回数はD1に記録された予約回数です。失敗した呼び出しも含み、キャッシュ音声の再生・無料翻訳などは含みません。個人情報は管理目的のみに使用してください。</p>
+</section>
+</main>
+</body></html>
