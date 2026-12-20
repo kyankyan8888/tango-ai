@@ -1,7 +1,7 @@
 'use strict';
 // The Firebase WEB config identifies the project; it is not an OpenAI secret.
 const firebaseConfig = {
-  apiKey: "AIzaSyDSr2-njpSRhndsFHxxaKrlghw1eOi_HSY",
+  apiKey:"AIzaSyDSr2-njpSRhndsFHxxaKrlghw1eOi_HSY",
   authDomain: "tango-ai-8a1ba.firebaseapp.com",
   projectId: "tango-ai-8a1ba",
   storageBucket: "tango-ai-8a1ba.firebasestorage.app",
