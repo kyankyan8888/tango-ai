@@ -107,8 +107,8 @@ const firebaseConfig = {
   $('syncNow').onclick=sync;
   $('googleLogin').onclick=async()=>{
     if(!auth||busy)return;busy=true;updateUI();
-    try{await authApi.signInWithPopup(auth,new authApi.GoogleAuthProvider())}
-    catch(e){status(e.code==='auth/unauthorized-domain'?'Firebaseの承認済みドメインを確認してください。':'ログインできません。SafariまたはChromeでポップアップを許可して再試行してください。')}
+    try{await authApi.signInWithPopup(auth,new authApi.GoogleAuthProvider()
+    catch(e){status('ログインエラー：'+(e.code || 'unknown'))}                                
     finally{busy=false;updateUI()}
   };
   $('googleLogout').onclick=async()=>{
